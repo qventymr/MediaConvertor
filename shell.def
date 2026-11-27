@@ -1,0 +1,4 @@
+LIBRARY mediaconvertor_core
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

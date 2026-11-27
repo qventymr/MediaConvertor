@@ -1,0 +1,7 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
+fn main() {
+    std::process::exit(mediaconvertor_core::desktop_entry(
+        std::env::args_os().skip(1),
+    ));
+}
