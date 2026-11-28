@@ -77,6 +77,8 @@ try {
     if($LASTEXITCODE -ne 0) {throw 'Installed Explorer conversions failed'}
     & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify-icon.ps1') -Executable (Join-Path $firstApp 'mediaconvertor.exe') -OutputDirectory (Join-Path $TestRoot 'icons')
     if($LASTEXITCODE -ne 0) {throw 'Installed Explorer icon failed'}
+    & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify-progress.ps1') -Executable (Join-Path $firstApp 'mediaconvertor.exe') -TestRoot (Join-Path $TestRoot 'progress')
+    if($LASTEXITCODE -ne 0) {throw 'Installed Explorer progress or cancellation failed'}
     $userFile=Join-Path $firstApp 'keep-user-data.txt';[IO.File]::WriteAllText($userFile,'untracked user content')
     Write-Output 'Uninstalling and checking removal of menu, shortcuts and bundled tools...'
     Invoke-Uninstall $firstApp 'uninstall.log'

@@ -40,7 +40,7 @@ To keep build artifacts outside the project, set `CARGO_TARGET_DIR` to a dedicat
 cargo fmt --all -- --check
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo test --locked --release --all-targets
-pwsh -File scripts/verify-installer.ps1 -Installer 'dist/MediaConvertor-0.2.2-Setup-x64.exe'
+pwsh -File scripts/verify-installer.ps1 -Installer 'dist/MediaConvertor-0.2.3-Setup-x64.exe'
 ```
 
 The installer check temporarily registers a test copy, exercises its Explorer menu, uninstalls it and restores the previous menu. It refuses to replace an existing installation. Further conversion checks and known limits are documented in [TESTING.md](TESTING.md).

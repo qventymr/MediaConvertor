@@ -1,4 +1,4 @@
-//! Windows desktop conversion and silent Explorer commands share one bounded worker engine.
+//! Windows desktop and compact Explorer conversions share one bounded worker engine.
 
 #[cfg(all(windows, not(target_pointer_width = "64")))]
 compile_error!("MediaConvertor requires 64-bit Windows (x64 or ARM64)");

@@ -4,7 +4,7 @@ Offline file converter for Windows 10/11 x64.
 
 [Download the installer](https://github.com/qventymr/MediaConvertor/releases/latest)
 
-Convert images, audio, video, archives, documents, spreadsheets and more from File Explorer. Choose a format in the **MediaConvertor** context menu; the result is saved next to the original file without opening a window or overwriting existing files.
+Convert images, audio, video, archives, documents, spreadsheets and more from File Explorer. Choose a format in the **MediaConvertor** context menu; the result is saved next to the original without overwriting existing files. Longer conversions show a compact progress dialog with a cancel button.
 
 ## Usage
 

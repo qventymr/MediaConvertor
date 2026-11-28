@@ -28,7 +28,7 @@ $process=[Diagnostics.Process]::Start($info)
 try {
     $deadline=[DateTime]::UtcNow.AddSeconds(15)
     while(-not $process.WaitForExit(10)) {
-        if(@([MediaConvertorShellProbe]::VisibleConverterWindows() | Where-Object {$_ -notin $before}).Count) {throw 'Native crash opened a visible error dialog'}
+        if(@([MediaConvertorShellProbe]::UnexpectedConverterWindows() | Where-Object {$_ -notin $before}).Count) {throw 'Native crash opened a visible error dialog'}
         if([DateTime]::UtcNow -gt $deadline) {throw 'Native crash blocked the hidden conversion'}
     }
     if($process.ExitCode -ne 1) {throw "Wrong crash exit code: $($process.ExitCode)"}

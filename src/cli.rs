@@ -142,7 +142,7 @@ pub(crate) fn run(args: Vec<OsString>) -> Result<()> {
                 };
                 crate::windows::install_menu(&path)?;
                 println!(
-                    "Подменю «Конвертировать в MediaConvertor…» добавлено: выбор формата конвертирует файл без GUI."
+                    "Подменю «Конвертировать в MediaConvertor…» добавлено: конвертация с прогрессом и отменой."
                 );
                 Ok(())
             }
@@ -259,10 +259,17 @@ pub(crate) fn shell_convert(args: &[OsString]) -> i32 {
             options: Options::default(),
             timeout: Duration::from_secs(1800),
         };
-        convert::run(&request, &AtomicBool::new(false)).map(|_| ())
+        #[cfg(windows)]
+        let result = crate::windows::shell_progress(&request);
+        #[cfg(not(windows))]
+        let result = convert::run(&request, &AtomicBool::new(false));
+        result.map(|_| ())
     })();
+    if matches!(&result, Err(Error::Cancelled)) {
+        return 0;
+    }
     if let Err(error) = result {
-        // Shell commands never open a window, including on errors. A sibling report explains a failed conversion.
+        // Failures use a sibling report; cancellation and completion do not open extra dialogs.
         if let Some(input) = args.get(1) {
             let input = Path::new(input);
             if let (Some(parent), Some(name)) = (input.parent(), input.file_name()) {

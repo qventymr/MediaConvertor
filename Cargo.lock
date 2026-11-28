@@ -470,7 +470,7 @@ checksum = "f1c46f3fcd2e888afdb01a07efc071cb21300e07c68d32c3e8b01b5c8cb1fcaa"
 
 [[package]]
 name = "mediaconvertor"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bzip2",
  "calamine",

@@ -39,6 +39,32 @@ public static class MediaConvertorShellProbe {
     [DllImport("user32.dll")]static extern bool EnumWindows(EnumWindow callback,IntPtr value);
     [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+    [DllImport("user32.dll")]static extern bool EnumChildWindows(IntPtr window,EnumWindow callback,IntPtr value);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr window,StringBuilder text,int count);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr window,StringBuilder text,int count);
+    public static bool IsProgressWindow(long handle) {
+        var window=(IntPtr)handle;
+        var title=new StringBuilder(256);GetWindowText(window,title,title.Capacity);
+        if(title.ToString()!="MediaConvertor")return false;
+        var name=new StringBuilder(256);GetClassName(window,name,name.Capacity);
+        if(name.ToString()!="#32770")return false;
+        uint process;GetWindowThreadProcessId(window,out process);
+        try {using(var owner=System.Diagnostics.Process.GetProcessById((int)process)) {
+            if(owner.ProcessName!="mediaconvertor")return false;
+        }}catch(ArgumentException){return false;}
+        bool found=false;
+        EnumChildWindows(window,(child,value)=>{
+            var childClass=new StringBuilder(256);GetClassName(child,childClass,childClass.Capacity);
+            if(childClass.ToString()=="msctls_progress32"){found=true;return false;}
+            return true;
+        },IntPtr.Zero);
+        return found;
+    }
+    public static long[] UnexpectedConverterWindows() {
+        var result=new List<long>();
+        foreach(long window in VisibleConverterWindows())if(!IsProgressWindow(window))result.Add(window);
+        return result.ToArray();
+    }
     public static long[] VisibleConverterWindows() {
         var result=new List<long>();
         EnumWindows((window,value)=>{

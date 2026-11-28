@@ -91,6 +91,15 @@ pub(crate) fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
 }
 
 pub(crate) fn run(request: &Request, cancelled: &AtomicBool) -> Result<ConversionResult> {
+    run_with_progress(request, cancelled, || Ok(()))
+}
+
+pub(crate) fn run_with_progress(
+    request: &Request,
+    cancelled: &AtomicBool,
+    mut update: impl FnMut() -> Result<()>,
+) -> Result<ConversionResult> {
+    update()?;
     validate_options(&request.options)?;
     let input = fs::canonicalize(&request.input)
         .map_err(|e| Error::io("не удалось найти исходный файл", &request.input, e))?;
@@ -172,6 +181,7 @@ pub(crate) fn run(request: &Request, cancelled: &AtomicBool) -> Result<Conversio
         .map_err(|e| Error::io("не удалось запустить задачу", &gate, e))?;
     let start = Instant::now();
     loop {
+        update()?;
         if cancelled.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
@@ -198,6 +208,7 @@ pub(crate) fn run(request: &Request, cancelled: &AtomicBool) -> Result<Conversio
         }
         thread::sleep(Duration::from_millis(35));
     }
+    update()?;
     if cancelled.load(Ordering::Relaxed) {
         return Err(Error::Cancelled);
     }
@@ -211,6 +222,10 @@ pub(crate) fn run(request: &Request, cancelled: &AtomicBool) -> Result<Conversio
         .file_stem()
         .ok_or_else(|| Error::invalid("неверное имя файла"))?;
     for suffix in 0..10_000 {
+        update()?;
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
         let mut filename = OsString::from(stem);
         filename.push(if suffix == 0 {
             ".converted".to_owned()
@@ -265,8 +280,19 @@ impl WorkDirectory {
 }
 impl Drop for WorkDirectory {
     fn drop(&mut self) {
-        // Only this freshly-created, private job directory is ever removed.
-        let _ = fs::remove_dir_all(&self.path);
+        // Closing a Windows job terminates descendants asynchronously. A dying tool can
+        // briefly retain a file handle after the worker has already been reaped.
+        for _ in 0..20 {
+            match fs::remove_dir_all(&self.path) {
+                Ok(()) => break,
+                Err(error)
+                    if cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 145)) =>
+                {
+                    thread::sleep(Duration::from_millis(25));
+                }
+                Err(_) => break,
+            }
+        }
     }
 }
 
@@ -437,5 +463,53 @@ mod tests {
         ));
         assert_eq!(fs::read_dir(&work.path).unwrap().count(), 1);
         assert_eq!(fs::read_to_string(&input).unwrap(), "name\nvalue\n");
+    }
+
+    #[test]
+    fn progress_cancellation_reaps_the_worker_and_preserves_the_source() {
+        let work = WorkDirectory::new(&std::env::temp_dir()).unwrap();
+        let input = work.path.join("отмена прогресса.csv");
+        fs::write(&input, "name\nvalue\n").unwrap();
+        let request = Request {
+            input: input.clone(),
+            target: "json".into(),
+            directory: None,
+            options: Options::default(),
+            timeout: Duration::from_secs(10),
+        };
+        let cancelled = AtomicBool::new(false);
+        let mut updates = 0;
+        let result = run_with_progress(&request, &cancelled, || {
+            updates += 1;
+            if updates == 2 {
+                cancelled.store(true, Ordering::Relaxed);
+            }
+            Ok(())
+        });
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(updates, 2);
+        assert_eq!(fs::read_dir(&work.path).unwrap().count(), 1);
+        assert_eq!(fs::read_to_string(&input).unwrap(), "name\nvalue\n");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn scratch_cleanup_waits_for_a_terminating_tools_file_handle() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let work = WorkDirectory::new(&std::env::temp_dir()).unwrap();
+        let directory = work.path.clone();
+        let locked = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(work.path.join("closing-tool.bin"))
+            .unwrap();
+        let tool = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(80));
+            drop(locked);
+        });
+        drop(work);
+        tool.join().unwrap();
+        assert!(!directory.exists());
     }
 }

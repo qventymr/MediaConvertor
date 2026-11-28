@@ -8,7 +8,7 @@ Add-Type -Path (Join-Path $PSScriptRoot 'shell-menu-probe.cs')
 Add-Type -AssemblyName System.Drawing
 $beforeWindows=@([MediaConvertorShellProbe]::VisibleConverterWindows())
 function Assert-NoGui {
-    if (@([MediaConvertorShellProbe]::VisibleConverterWindows() | Where-Object {$_ -notin $beforeWindows}).Count) {throw 'Shell conversion opened a visible GUI window'}
+    if (@([MediaConvertorShellProbe]::UnexpectedConverterWindows() | Where-Object {$_ -notin $beforeWindows}).Count) {throw 'Shell conversion opened the desktop interface or an error dialog'}
 }
 function Wait-Result([string]$Path,[int]$Seconds=60) {
     $deadline=[DateTime]::UtcNow.AddSeconds($Seconds)
@@ -74,6 +74,6 @@ $menuCounts=foreach($group in $catalog | Group-Object Source) {
     [ordered]@{Source=$group.Name;Formats=$actual}
 }
 Assert-NoGui
-[ordered]@{PNG=$formats;CSV=$tableFormats;GZ=$plainFormats;TAR_GZ=$tarFormats;Outputs=@($output,$xlsx,$pdf,$wmv);ActualSubmenuInvocation=$true;SeventeenthFormatInvocation=$true;NoVisibleGui=$true;SilentErrorReport=$true;AllSources=$menuCounts} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $testRoot 'cascade.json') -Encoding utf8
-Write-Output 'Verified real Explorer flyout: JPG/XLSX/PDF/WMV beside input, no GUI, error report and all catalog formats, including all 17 MP4 targets.'
+[ordered]@{PNG=$formats;CSV=$tableFormats;GZ=$plainFormats;TAR_GZ=$tarFormats;Outputs=@($output,$xlsx,$pdf,$wmv);ActualSubmenuInvocation=$true;SeventeenthFormatInvocation=$true;NoDesktopOrErrorDialogs=$true;ProgressDialogAllowed=$true;SilentErrorReport=$true;AllSources=$menuCounts} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $testRoot 'cascade.json') -Encoding utf8
+Write-Output 'Verified real Explorer flyout: JPG/XLSX/PDF/WMV beside input, compact progress only, error report and all catalog formats, including all 17 MP4 targets.'
 Write-Output "Report: $testRoot"
