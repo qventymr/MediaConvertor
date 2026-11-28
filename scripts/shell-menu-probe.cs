@@ -60,9 +60,34 @@ public static class MediaConvertorShellProbe {
         },IntPtr.Zero);
         return found;
     }
+    sealed class PendingWindow {public uint Process;public long Seen;}
+    static readonly Dictionary<long,PendingWindow> pendingWindows=new Dictionary<long,PendingWindow>();
     public static long[] UnexpectedConverterWindows() {
         var result=new List<long>();
-        foreach(long window in VisibleConverterWindows())if(!IsProgressWindow(window))result.Add(window);
+        var visible=new HashSet<long>(VisibleConverterWindows());
+        foreach(long stale in new List<long>(pendingWindows.Keys))if(!visible.Contains(stale))pendingWindows.Remove(stale);
+        foreach(long handle in visible) {
+            var window=(IntPtr)handle;
+            if(!IsWindowVisible(window))continue;
+            if(IsProgressWindow(handle)){pendingWindows.Remove(handle);continue;}
+            uint process;GetWindowThreadProcessId(window,out process);
+            var name=new StringBuilder(256);GetClassName(window,name,name.Capacity);
+            if(process==0||name.Length==0||!IsWindowVisible(window))continue;
+            // The system dialog constructs/destroys its DirectUI children on another thread.
+            // Give a new dialog a short initialization/teardown interval before rejecting it.
+            if(name.ToString()=="#32770") {
+                bool converter=false;
+                try {using(var owner=System.Diagnostics.Process.GetProcessById((int)process)){converter=owner.ProcessName=="mediaconvertor";}}catch(ArgumentException){}
+                if(converter) {
+                    PendingWindow pending;
+                    if(!pendingWindows.TryGetValue(handle,out pending)||pending.Process!=process) {
+                        pending=new PendingWindow{Process=process,Seen=Environment.TickCount64};pendingWindows[handle]=pending;
+                    }
+                    if(Environment.TickCount64-pending.Seen<250)continue;
+                }
+            }
+            result.Add(handle);
+        }
         return result.ToArray();
     }
     public static long[] VisibleConverterWindows() {

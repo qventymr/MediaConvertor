@@ -58,12 +58,10 @@ try {
     if(-not $registered -or [IO.Path]::GetDirectoryName($registered) -ine $firstApp -or -not [IO.File]::Exists($registered)) {throw 'Installer did not register its Explorer handler'}
     if((Get-RegistryValue $handlerKey) -ine $classId) {throw 'Explorer handler registration is missing'}
     if([IO.File]::Exists((Join-Path $firstApp 'mediaconvertor_core.dll'))) {throw 'Obsolete DLL was included in the installer'}
-    $shell=New-Object -ComObject WScript.Shell
-    try {foreach($shortcut in $shortcuts) {
-        if(-not [IO.File]::Exists($shortcut)) {throw "Missing shortcut: $shortcut"}
-        $link=$shell.CreateShortcut($shortcut)
-        try {if($link.TargetPath -ine (Join-Path $firstApp 'mediaconvertor.exe')) {throw 'Shortcut points to a different installation'}} finally {[Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) | Out-Null}
-    }} finally {[Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null}
+    # Shell-link COM caches must not retain file handles while uninstall is being tested.
+    $pwsh=(Get-Process -Id $PID).Path
+    & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify-shortcuts.ps1') -ApplicationDirectory $firstApp
+    if($LASTEXITCODE -ne 0) {throw 'Installed shortcuts failed verification'}
     $verified=0
     foreach($line in [IO.File]::ReadAllLines((Join-Path $firstApp 'SHA256SUMS.txt'))) {
         if($line -notmatch '^([0-9a-f]{64})  (.+)$') {throw 'Invalid installed checksum manifest'}
